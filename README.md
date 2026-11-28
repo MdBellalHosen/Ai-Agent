@@ -137,6 +137,7 @@ Nije Enter chapte chaile `.env` e `WHATSAPP_AUTOSEND=off`.
 | `WEB_PORT=8765` | App er port, onno program er sathe milte gele bodlao |
 | `TRAY=on` | Clock er pashe icon. `off` dile nai |
 | `CITY=Dhaka` | Weather er shohor |
+| `VOICE_ENGINE=auto` | Mira r voice: Microsoft, na pele Google. `google` dile shudhu Google |
 | `GEMINI_THINKING=low` | Gemini koto bhabbe. `low` taratari, `medium`/`high` kothin prosne bhalo |
 | `WHATSAPP=auto`, `WHATSAPP_AUTOSEND=on` | WhatsApp Desktop na web, ar nije Enter chapbe kina |
 | `OLLAMA_MODEL` | Private mode ar offline backup er model |
@@ -183,7 +184,10 @@ bajle Mira o bajbe. Window lukano thakle ba browser na dile Python bajay.
 3. Upore speaker button e kata dag thakle voice bondho, chap dao.
 4. Private mode e Mira voice e bole na (tala button).
 5. Windows er volume ar kon speaker/headphone select kora ache dekho.
-6. Bangla voice er jonno internet lage. Na pele English uttor Windows er nijer voice e bole.
+6. Bangla voice er jonno internet lage. Microsoft er voice na pele Mira Google er free voice e bole
+   (pareekkhay "Google, ব্যাকআপ" lekha ashe). Shob shomoy Google chaile `.env` e `VOICE_ENGINE=google`.
+7. "পিসির ঘড়ি ... মিনিট ভুল" lekha ashle Settings > Time & language > Date & time e
+   **Set time automatically** chalu kore **Sync now** chapo. Ghori bhul thakle Microsoft voice dey na.
 
 "Hey Mira" nije nije chalu hole `⋮` > **"Hey Mira" বন্ধ করো**. "Hey Mira" shune chalu hole chat e
 **"Hey Mira" শুনে নিজে চালু** lekha thake.

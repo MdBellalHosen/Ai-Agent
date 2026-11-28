@@ -160,13 +160,15 @@ class VoiceBackupTests(unittest.TestCase):
 class AppVoiceTests(Base):
     def test_voice_test_reports_each_step(self):
         played = []
-        with mock.patch.object(voice, "tts_bytes", return_value=b"mp3"), \
+        with mock.patch.object(voice, "tts_with_engine", return_value=(b"mp3", "microsoft")), \
+                mock.patch.object(voice, "clock_offset", return_value=3.0), \
                 mock.patch.object(voice, "play_mp3", side_effect=played.append), \
                 mock.patch.object(web, "BROWSER_PICKUP", 0.1):
             self.request("POST", "/api/voicetest", {})
             self.wait_idle()
         report = self.updates()["messages"][-1]["text"]
         self.assertIn(web.VERSION, report)
+        self.assertIn("পিসির ঘড়ি: ঠিক আছে", report)
         self.assertIn("ভয়েস তৈরি (Microsoft): ঠিক আছে", report)
         self.assertIn("জানালা থেকে বাজানো: হয়নি (window not listening)", report)
         self.assertIn("Python থেকে বাজানো: ঠিক আছে", report)

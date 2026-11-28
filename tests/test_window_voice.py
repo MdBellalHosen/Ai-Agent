@@ -155,15 +155,54 @@ class FullTextTests(unittest.TestCase):
         def flaky(piece):
             tries["n"] += 1
             if tries["n"] == 2:
-                raise OSError("network blip")
+                raise OSError("No audio was received")
             return piece.encode()
 
         with mock.patch.dict(voice.settings, {"muted": False, "private": False}), \
-                mock.patch.object(voice, "tts_bytes", side_effect=flaky), \
+                mock.patch.dict(voice.engine_state, {"rest_until": 0.0, "fails": 0, "last": ""}), \
+                mock.patch.dict(voice.ENGINES, {"microsoft": flaky}), \
                 mock.patch.object(voice, "play_mp3", side_effect=played.append), \
                 mock.patch.object(voice.time, "sleep"):
             voice.speak("এক। " + "দুই নম্বর অংশটা বেশ লম্বা করে লেখা। " * 4 + "তিন।")
         self.assertTrue(b" ".join(played).decode().endswith("তিন।"))
+
+
+class EngineTests(unittest.TestCase):
+    def setUp(self):
+        for patcher in (mock.patch.dict(voice.engine_state, {"rest_until": 0.0, "fails": 0, "last": ""}),
+                        mock.patch.object(voice.time, "sleep")):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_google_speaks_when_microsoft_refuses(self):
+        refuse = mock.Mock(side_effect=OSError("No audio was received"))
+        google = mock.Mock(return_value=b"google-mp3")
+        with mock.patch.dict(voice.ENGINES, {"microsoft": refuse, "google": google}):
+            self.assertEqual(voice.tts_with_engine("আমি মিরা।"), (b"google-mp3", "google"))
+            self.assertEqual(refuse.call_count, 2)  # tried twice, with a pause
+            voice.tts_bytes("আবার।")
+        self.assertEqual(refuse.call_count, 2)  # Microsoft rests for ten minutes, no extra waiting
+        self.assertGreater(voice.engine_state["rest_until"], 0)
+
+    def test_microsoft_first_when_it_works(self):
+        good = mock.Mock(return_value=b"ms-mp3")
+        google = mock.Mock()
+        with mock.patch.dict(voice.ENGINES, {"microsoft": good, "google": google}):
+            self.assertEqual(voice.tts_with_engine("hello"), (b"ms-mp3", "microsoft"))
+        google.assert_not_called()
+
+    def test_both_failing_is_reported(self):
+        with mock.patch.dict(voice.ENGINES, {"microsoft": mock.Mock(side_effect=OSError("down")),
+                                             "google": mock.Mock(side_effect=OSError("offline"))}):
+            with self.assertRaises(RuntimeError) as caught:
+                voice.tts_bytes("hi")
+        self.assertIn("google: offline", str(caught.exception))
+
+    def test_google_choice_in_settings(self):
+        google = mock.Mock(return_value=b"g")
+        with mock.patch.dict(voice.ENGINES, {"microsoft": mock.Mock(), "google": google}), \
+                mock.patch.dict(voice.os.environ, {"VOICE_ENGINE": "google"}):
+            self.assertEqual(voice.tts_with_engine("hi")[1], "google")
 
 
 class PromptTests(unittest.TestCase):

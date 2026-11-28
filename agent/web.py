@@ -425,11 +425,19 @@ class App:
             self.set_state("speaking")
             began = time.monotonic()
             try:
-                audio = voice.tts_bytes(line)
-                steps.append(f"ভয়েস তৈরি (Microsoft): ঠিক আছে, {time.monotonic() - began:.1f} সেকেন্ড")
+                offset = voice.clock_offset()
+                steps.append("পিসির ঘড়ি: ঠিক আছে" if abs(offset) < 120 else
+                             f"পিসির ঘড়ি: {abs(offset) / 60:.0f} মিনিট ভুল। Settings > Time & language > "
+                             "Date & time এ 'Set time automatically' চালু করে 'Sync now' চাপো।")
+            except Exception:
+                pass
+            try:
+                audio, engine = voice.tts_with_engine(line)
+                engine = "Microsoft" if engine == "microsoft" else "Google, ব্যাকআপ"
+                steps.append(f"ভয়েস তৈরি ({engine}): ঠিক আছে, {time.monotonic() - began:.1f} সেকেন্ড")
             except Exception as err:
                 audio = None
-                steps.append(f"ভয়েস তৈরি (Microsoft): হয়নি, {err}. ইন্টারনেট দেখো।")
+                steps.append(f"ভয়েস তৈরি: হয়নি, {err}. ইন্টারনেট দেখো।")
             if audio:
                 self.last_play = ""
                 if self.browser_play(audio):

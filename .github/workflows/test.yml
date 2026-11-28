@@ -87,3 +87,9 @@ jobs:
           PYTHONUTF8: "1"
         run: |
           .venv\Scripts\python -c "import time; from agent import voice; a = voice.tts_bytes('আমি মিরা।'); t = time.monotonic(); voice.play_windows(a); print('windows player ok', round(time.monotonic() - t, 1), 's')"
+      - name: Backup Bangla voice (Google) and clock check
+        continue-on-error: true
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          .venv\Scripts\python -c "from agent import voice; a = voice.google_bytes('আমি মিরা। তোমার কথা শুনতে পাচ্ছি।'); print('google voice bytes', len(a), a[:3]); print('clock offset seconds', round(voice.clock_offset(), 1)); print('engine order', voice.tts_with_engine('হ্যালো')[1])"
