@@ -8,7 +8,7 @@ import tempfile
 from . import config, voice
 
 PACKAGES = ("openai", "dotenv", "edge_tts", "pygame", "sounddevice", "pyautogui", "PIL", "vosk", "sympy", "pystray", "pypdf", "googleapiclient",
-            "google_auth_oauthlib")
+            "google_auth_oauthlib", "gtts")
 
 
 def report(name, action, required=True):

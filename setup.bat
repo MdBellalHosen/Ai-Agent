@@ -6,6 +6,8 @@ if errorlevel 1 goto nopython
 if not exist ".venv\Scripts\python.exe" py -3.12 -m venv .venv
 if errorlevel 1 goto fail
 ".venv\Scripts\python.exe" -m pip install -r requirements.txt
+rem The free voices change often on Microsoft's and Google's side, so keep them current
+".venv\Scripts\python.exe" -m pip install -U edge-tts gTTS
 if errorlevel 1 goto fail
 if not exist ".env" copy ".env.example" ".env" >nul
 if not defined CI ".venv\Scripts\python.exe" main.py --install

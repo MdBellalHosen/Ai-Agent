@@ -34,21 +34,78 @@ def pick_voice(text):
     return config.VOICE_BN if re.search(r"[ঀ-৿]", text) else config.VOICE_EN
 
 
-def tts_bytes(text):
+def edge_bytes(text):
     """Female voice as mp3 bytes (Microsoft's free online voice)."""
     import edge_tts
-    clean = clean_text(text)
-    if not clean:
-        return b""
 
     async def collect():
         audio = bytearray()
-        async for chunk in edge_tts.Communicate(clean, pick_voice(clean)).stream():
+        async for chunk in edge_tts.Communicate(text, pick_voice(text)).stream():
             if chunk["type"] == "audio":
                 audio += chunk["data"]
         return bytes(audio)
 
     return asyncio.run(collect())
+
+
+def google_bytes(text):
+    """Backup voice: Google's free voice (gTTS), Bangla and English, female."""
+    from gtts import gTTS
+    buffer = io.BytesIO()
+    lang = "bn" if re.search(r"[\u0980-\u09FF]", text) else "en"
+    gTTS(text, lang=lang).write_to_fp(buffer)
+    return buffer.getvalue()
+
+
+ENGINES = {"microsoft": edge_bytes, "google": google_bytes}
+engine_state = {"rest_until": 0.0, "fails": 0, "last": ""}  # Microsoft gets a rest after failing twice
+
+
+def tts_bytes(text):
+    return tts_with_engine(text)[0]
+
+
+def tts_with_engine(text):
+    """(mp3, engine name). Microsoft first, Google if Microsoft does not answer.
+    After two Microsoft failures in a row, Google is used for ten minutes so answers are not delayed."""
+    clean = clean_text(text)
+    if not clean:
+        return b"", ""
+    order = ["microsoft", "google"]
+    if config.env("VOICE_ENGINE", "auto").lower() == "google" or time.monotonic() < engine_state["rest_until"]:
+        order.reverse()
+    problems = []
+    for name in order:
+        for attempt in range(2 if name == "microsoft" else 1):
+            try:
+                audio = ENGINES[name](clean)
+                if not audio:
+                    raise RuntimeError("no audio")
+                if name == "microsoft":
+                    engine_state["fails"] = 0
+                engine_state["last"] = name
+                return audio, name
+            except ImportError as err:
+                problems.append(f"{name}: {err}")
+                break
+            except Exception as err:
+                problems.append(f"{name}: {err}")
+                if name == "microsoft":
+                    engine_state["fails"] += 1
+                    if engine_state["fails"] >= 2:
+                        engine_state["rest_until"] = time.monotonic() + 600
+                    time.sleep(0.8 * (attempt + 1))  # Microsoft limits fast repeats
+    raise RuntimeError("; ".join(problems))
+
+
+def clock_offset():
+    """Seconds this PC's clock is off (a wrong clock makes Microsoft refuse the voice)."""
+    import email.utils
+    import urllib.request
+    request = urllib.request.Request("https://www.google.com", method="HEAD")
+    with urllib.request.urlopen(request, timeout=8) as response:
+        server = email.utils.parsedate_to_datetime(response.headers["Date"]).timestamp()
+    return time.time() - server
 
 
 def mixer():
@@ -172,19 +229,12 @@ def warm_up():
 
 
 def make_piece(piece):
-    """Voice for one piece, tried up to three times so a network blip does not drop words."""
-    for attempt in range(3):
-        try:
-            return tts_bytes(piece)
-        except Exception:
-            if attempt == 2:
-                raise
-            time.sleep(0.4)
+    """Voice for one piece (tts_bytes already retries and falls back to Google)."""
+    return tts_bytes(piece)
 
 
 def speak(text, player=None):
-    """Speaks the whole text. Pieces are made three at a time and played in order, so the
-    first words come quickly. player(audio) may play a piece in the app window; False means here."""
+    """Speaks the whole text. The next piece is made while the current one plays. player(audio) may play a piece in the app window; False means here."""
     if settings["muted"] or settings["private"]:  # private text never goes online
         return
     from concurrent.futures import ThreadPoolExecutor
@@ -192,7 +242,7 @@ def speak(text, player=None):
     if not pieces:
         return
     stop_flag.clear()
-    pool = ThreadPoolExecutor(max_workers=3, thread_name_prefix="voice")
+    pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix="voice")  # one at a time: Microsoft limits bursts
     jobs = [pool.submit(make_piece, piece) for piece in pieces]
     failed = []
     try:
